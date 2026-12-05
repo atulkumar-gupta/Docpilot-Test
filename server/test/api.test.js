@@ -294,3 +294,32 @@ test('duplicate payment webhook does not add credits twice', async () => {
 
   assert.equal(after, before + 10);
 });
+test('job history pagination returns the correct newest jobs', async () => {
+  const token = await login('asha@test.com');
+
+  const db = await readDb();
+
+  const allJobs = db.jobs
+    .filter((job) => job.userId === 'u_asha')
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  const page1 = await call('GET', '/api/jobs?page=1&limit=10', {
+    token,
+  });
+
+  assert.equal(page1.status, 200);
+  assert.deepEqual(
+    page1.body.items.map((job) => job.id),
+    allJobs.slice(0, 10).map((job) => job.id)
+  );
+
+  const page2 = await call('GET', '/api/jobs?page=2&limit=10', {
+    token,
+  });
+
+  assert.equal(page2.status, 200);
+  assert.deepEqual(
+    page2.body.items.map((job) => job.id),
+    allJobs.slice(10, 20).map((job) => job.id)
+  );
+});
