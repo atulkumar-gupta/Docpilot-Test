@@ -323,3 +323,88 @@ test('job history pagination returns the correct newest jobs', async () => {
     allJobs.slice(10, 20).map((job) => job.id)
   );
 });
+test('invalid referral code rejects signup without creating a user', async () => {
+  const before = await readDb();
+
+  const r = await call('POST', '/api/auth/signup', {
+    body: {
+      name: 'Invalid Referral',
+      email: 'invalid-referral@test.com',
+      password: 'test1234',
+      referralCode: 'WRONG1',
+    },
+  });
+
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, 'INVALID_REFERRAL_CODE');
+
+  const after = await readDb();
+  assert.equal(after.users.length, before.users.length);
+});
+
+test('valid referral code gives 5 bonus credits to both users', async () => {
+  const referrerToken = await login('asha@test.com');
+
+  const referrerBefore = (await call('GET', '/api/me', {
+    token: referrerToken,
+  })).body.user;
+
+  const r = await call('POST', '/api/auth/signup', {
+    body: {
+      name: 'Referral User',
+      email: 'referral-user@test.com',
+      password: 'test1234',
+      referralCode: referrerBefore.referralCode,
+    },
+  });
+
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.credits, 8);
+  assert.equal(r.body.user.referredBy, referrerBefore.id);
+
+  const referrerAfter = (await call('GET', '/api/me', {
+    token: referrerToken,
+  })).body.user;
+
+  assert.equal(referrerAfter.credits, referrerBefore.credits + 5);
+  assert.equal(referrerAfter.referralCount, referrerBefore.referralCount + 1);
+});
+
+test('legacy ref field works and referrer reward stops after 20 referrals', async () => {
+  const referrerToken = await login('ravi@test.com');
+
+  const db = await readDb();
+  const referrer = db.users.find((u) => u.id === 'u_ravi');
+
+  referrer.referralCount = 20;
+  await writeDb(db);
+
+  const beforeCredits = referrer.credits;
+
+  const r = await call('POST', '/api/auth/signup', {
+    body: {
+      name: 'Legacy Referral',
+      email: 'legacy-referral@test.com',
+      password: 'test1234',
+      ref: referrer.referralCode,
+    },
+  });
+
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.credits, 8);
+
+  const referrerAfter = (await call('GET', '/api/me', {
+    token: referrerToken,
+  })).body.user;
+
+  assert.equal(referrerAfter.credits, beforeCredits);
+  assert.equal(referrerAfter.referralCount, 20);
+});
+test('user cannot access another users file', async () => {
+  const token = await login('ravi@test.com');
+
+  const r = await call('GET', '/api/files/f_1001', { token });
+
+  assert.equal(r.status, 404);
+  assert.equal(r.body.error, 'FILE_NOT_FOUND');
+});

@@ -63,7 +63,14 @@ await Promise.all([loadMe(), loadJobs(page)]);
     const { order } = await api.createOrder(pack);
     setOrder(order);
   }
-
+  async function copyReferralCode() {
+    try {
+      await navigator.clipboard.writeText(me!.referralCode);
+      setMessage('Referral code copied!');
+    } catch {
+      setMessage('Unable to copy referral code.');
+    }
+  }
   if (!me) return <div className="center muted">Loading…</div>;
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -96,7 +103,17 @@ await Promise.all([loadMe(), loadJobs(page)]);
           <button onClick={() => buy('monthly')}>₹79 · Monthly</button>
         </div>
       </section>
-
+      <section className="card">
+        <h2>Refer a Friend</h2>
+        <p>Share your referral code and earn 5 bonus credits for each successful referral.</p>
+        <div className="row">
+          <strong>{me.referralCode}</strong>
+          <button onClick={copyReferralCode}>Copy Code</button>
+        </div>
+        <p className="muted small">
+          Successful referrals: {me.referralCount} / 20
+        </p>
+      </section>
       {order && (
         <section className="card notice">
           Order <code>{order.id}</code> created for ₹{order.amount}. To simulate the payment, run in the server folder:
