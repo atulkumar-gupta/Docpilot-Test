@@ -88,3 +88,24 @@ test('user with zero credits cannot run a tool', async () => {
   assert.equal(r.status, 402);
   assert.equal(r.body.error, 'NO_CREDITS');
 });
+test('expired weekly plan does not allow unlimited tool access', async () => {
+  const token = await login('neha@test.com');
+
+  const db = await readDb();
+  db.files.push({
+    id: 'f_neha_test',
+    ownerId: 'u_neha',
+    name: 'test.pdf',
+    sizeKb: 100,
+    pages: 1,
+  });
+  await writeDb(db);
+
+  const r = await call('POST', '/api/tools/run', {
+    token,
+    body: { tool: 'compress', fileId: 'f_neha_test' },
+  });
+
+  assert.equal(r.status, 402);
+  assert.equal(r.body.error, 'NO_CREDITS');
+});
