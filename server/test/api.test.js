@@ -9,6 +9,7 @@ process.env.DB_PATH = path.join(dir, 'db.json');
 
 const { buildSeed } = await import('../src/seedData.js');
 const { createApp } = await import('../src/app.js');
+const { readDb, writeDb } = await import('../src/db.js');
 
 let server;
 let base;
@@ -65,4 +66,25 @@ test('running a tool uses one credit', async () => {
   const r = await call('POST', '/api/tools/run', { token, body: { tool: 'compress', fileId: 'f_1001' } });
   assert.equal(r.status, 200);
   assert.equal(r.body.credits, before - 1);
+});
+test('user with zero credits cannot run a tool', async () => {
+  const token = await login('ravi@test.com');
+
+  const db = await readDb();
+  db.files.push({
+    id: 'f_ravi_test',
+    ownerId: 'u_ravi',
+    name: 'test.pdf',
+    sizeKb: 100,
+    pages: 1,
+  });
+  await writeDb(db);
+
+  const r = await call('POST', '/api/tools/run', {
+    token,
+    body: { tool: 'compress', fileId: 'f_ravi_test' },
+  });
+
+  assert.equal(r.status, 402);
+  assert.equal(r.body.error, 'NO_CREDITS');
 });
